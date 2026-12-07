@@ -1,0 +1,7 @@
+Shuheng 1.0.0 - unofficial local Android reader based on Calibre 8.8.0.
+Calibre: GPL-3.0, https://calibre-ebook.com/ ; retain upstream notices.
+libmobi 0.12: LGPL-3.0-or-later; https://github.com/bfabiszewski/libmobi
+Pinned source commit: 85dcfe803fc2a21020ddcf15c3eb66b93d388add
+DjVuLibre 3.5.30: GPL-2.0-or-later; https://djvu.sourceforge.net/
+The build script copies upstream license and copyright files from the exact source archives into this directory.
+This notice applies to both debug and release builds and is not a complete distribution-compliance determination. Before redistribution, preserve applicable notices, review component and bundled resource licenses, and satisfy corresponding-source and applicable LGPL relinking requirements.

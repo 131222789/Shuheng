@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="ShuhengApp" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#435D51</item>
+        <item name="android:textColorPrimary">#302C27</item>
+        <item name="android:textColorSecondary">#635E59</item>
+        <item name="android:colorControlNormal">#302C27</item>
+        <item name="android:colorControlHighlight">#22302C27</item>
+        <item name="android:colorControlActivated">#435D51</item>
+        <item name="android:windowBackground">#F5F0E6</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:buttonStyle">@style/ShuhengButton</item>
+        <item name="android:checkboxStyle">@style/ShuhengCheck</item>
+        <item name="android:radioButtonStyle">@style/ShuhengRadio</item>
+        <item name="android:seekBarStyle">@style/ShuhengSeek</item>
+        <item name="android:listChoiceIndicatorMultiple">@drawable/sh_check</item>
+        <item name="android:listChoiceIndicatorSingle">@drawable/sh_radio</item>
+
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#F5F0E6</item>
+        <item name="android:navigationBarColor">#F5F0E6</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+    <style name="ShuhengDialog" parent="android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#435D51</item>
+        <item name="android:textColorPrimary">#302C27</item>
+        <item name="android:textColorSecondary">#635E59</item>
+        <item name="android:colorControlNormal">#302C27</item>
+        <item name="android:colorControlHighlight">#22302C27</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:buttonStyle">@style/ShuhengButton</item>
+        <item name="android:checkboxStyle">@style/ShuhengCheck</item>
+        <item name="android:radioButtonStyle">@style/ShuhengRadio</item>
+        <item name="android:seekBarStyle">@style/ShuhengSeek</item>
+        <item name="android:listChoiceIndicatorMultiple">@drawable/sh_check</item>
+        <item name="android:listChoiceIndicatorSingle">@drawable/sh_radio</item>
+
+        <item name="android:colorControlActivated">#435D51</item>
+    </style>
+    <style name="ShuhengDialogDark" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#EEEEEE</item>
+        <item name="android:textColorPrimary">#EEEEEE</item>
+        <item name="android:textColorSecondary">#B5B5B5</item>
+        <item name="android:colorControlNormal">#EEEEEE</item>
+        <item name="android:colorControlHighlight">#22EEEEEE</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:buttonStyle">@style/ShuhengButton</item>
+        <item name="android:checkboxStyle">@style/ShuhengCheck</item>
+        <item name="android:radioButtonStyle">@style/ShuhengRadio</item>
+        <item name="android:seekBarStyle">@style/ShuhengSeek</item>
+        <item name="android:listChoiceIndicatorMultiple">@drawable/sh_check</item>
+        <item name="android:listChoiceIndicatorSingle">@drawable/sh_radio</item>
+
+        <item name="android:colorControlActivated">#EEEEEE</item>
+    </style>
+    <style name="ShuhengButton" parent="android:style/Widget.Material.Button.Borderless">
+        <item name="android:minHeight">44dp</item><item name="android:textAllCaps">false</item><item name="android:includeFontPadding">false</item><item name="android:gravity">center</item>
+    </style>
+    <style name="ShuhengCheck" parent="android:style/Widget.Material.CompoundButton.CheckBox">
+        <item name="android:button">@drawable/sh_check</item><item name="android:buttonTint">?android:attr/colorControlActivated</item><item name="android:gravity">center_vertical</item><item name="android:minHeight">44dp</item><item name="android:includeFontPadding">false</item><item name="android:paddingStart">4dp</item><item name="android:paddingEnd">4dp</item>
+    </style>
+    <style name="ShuhengRadio" parent="android:style/Widget.Material.CompoundButton.RadioButton">
+        <item name="android:button">@drawable/sh_radio</item><item name="android:buttonTint">?android:attr/colorControlActivated</item><item name="android:gravity">center_vertical</item><item name="android:minHeight">44dp</item><item name="android:includeFontPadding">false</item><item name="android:paddingStart">4dp</item><item name="android:paddingEnd">4dp</item>
+    </style>
+    <style name="ShuhengSeek" parent="android:style/Widget.Material.SeekBar">
+        <item name="android:thumb">@drawable/sh_seek_thumb</item>
+    </style>
+</resources>

@@ -1,0 +1,27 @@
+书衡（Shuheng）1.0.0 正式版源码交接档案
+========================================
+
+一、当前节点
+1.0.0 / versionCode 158，RC6.2.3（157）基线；功能冻结，源码准备完成。用户反馈 RC6.2.3 功能基本正常。正式 APK 尚未生成或签名，真机及分发检查仍需完成。后续从本基线累计增量开发，禁止回退至经典双引擎。
+应用 ID org.shuheng.reader；Java namespace org.calibreport.probe；ARM64；Android 8.0+，PDF 文字功能 Android 15+。
+
+二、构建与交付
+基线完整项目源码：shuheng_1_0_0_source.zip；RC6.2.3 → 1.0.0 增量：shuheng_1_0_0_patch.zip。两包均以工程根目录为解压目标。既有工程优先覆盖增量，保留工具链、已校验字体二进制、依赖与签名配置。完整源码归档不含工具链、两份字体二进制、上游原生依赖压缩包、私钥、APK。源码清单 docs/FILE_MANIFEST.sha256。
+AGP 8.7.3 / Gradle 8.9 / compileSdk 35 / targetSdk 34 / minSdk 26 / NDK 27.2.12479018 / CMake 3.22.1 / Build Tools 35.0.0。
+build_apk.cmd：调试产物 native-output/shuheng-1.0.0-debug-arm64.apk。
+build_apk.cmd --release --expected-cert <64位证书SHA256>：正式签名产物 native-output/shuheng-1.0.0-release-arm64.apk；须在本地配置签名环境变量。详细见 docs/RELEASE_1_0_0.md。不要把调试包作为正式分发包。不同签名不能覆盖安装，先备份及验证恢复，不能贸然卸载。
+
+三、架构和文件索引
+app/src/main/java/org/calibreport/probe/：MainActivity（应用协调）；ResearchSchema/ResearchDatabase（统一数据）；BookLibrary（书目）；ReaderRecordBridge/TextAnchor/FixedReadingRecord（阅读记录与锚点）；PdfReaderView/PdfSession/FixedTextSearch（固定版式阅读及文字）；LibraryTextIndex/BookSearchService/CrossSearchScope（全文索引、跨书）；QuoteService/QuoteStore/QuoteArchiveService（引文研究）；LibraryBackup/UnifiedBackup/ReadingStateBackup（备份）。app/src/main/cpp/：固定版本原生组件桥接；tools/continuous_reader.html/.js、mobile_menu.js、advanced_settings.js、reader_palette.js、secondary_menu.js、highlight_palette.js：统一阅读器及 UI。tools/prepare_assets.py 构建内容哈希资源，tools/build_native.py 校验构建及签名。tests/ 下为 Java 与 Python/Chromium 专项回归。
+
+四、正式数据契约
+ResearchSchema.VERSION=2，shuheng.db，书籍以原始内容 SHA-256 标识；UTF-16 锚点及原文核验，固定版式页码/页面坐标，PDF 经核验的页内偏移。阅读记录 reflow/fixed/ink/stats。完整备份 shuheng-complete-1.0，研究备份 shuheng-research-1.0。版本更新必须保留正式数据并提供必要的迁移；不对早期测试版数据承担全面兼容义务。现有备份边界见 docs/RC33_BACKUP.md。
+
+五、既有功能与决策
+独立书库（引用/托管）、引文库与统一阅读器；EPUB/TXT/FB2/PDF/MOBI/DOCX/FB2.ZIP/HTML/Markdown/CBZ/RTF/AZW3/DjVu。可重排左右分页、连续/确认跨章、分栏、页眉页脚、参考编号、脚注、主题与高级排版、RTL、分页竖排、基础 MathML；固定版式单/双/自动、缩放、连续阅读；书签、高亮、笔记、自由手写、阅读时长与字数统计、内置词典与查询、分屏会话、全文检索、引文提取及批量导出。PDF 直接选词和原生文本索引、混合跨书检索、逐条命中、页内上下文与引文、文字批注导出；删除旧“本页文字”按钮。搜索结果不得手动分页；可重排使用虚拟列表，跨书按来源聚合。菜单顶部呼出、按钮图标化与长按提示、主题跟随；高亮不自动弹批注。已主动取消朗读及正文单击翻页。
+
+六、已知问题与发布检查
+Android 15 以下 PDF 及无文本扫描页不支持文字研究；无 OCR、跨页选词或可靠段落推断，命中定位有页级回退，字数按页估算；PDF 章节回顾、参考段落编号及可自定义选词尺寸/透明度跨格式共享未完成。固定版式 EPUB、漫画专用 EPUB、SMIL 不支持；竖排在分页模式保留。EPUB 单章 12 MiB、MOBI/AZW3 解压正文 128 MiB，不能把安全边界当作实测稳定性。完整真机性能、正式签名、公开分发许可证/对应源码仍需确认。不要将测试夹具或桌面测试视为真实 Android 编译。详见 docs/RELEASE_1_0_0.md、docs/RELEASE_VERIFICATION_1_0_0.md 和历版技术记录。
+
+七、后续开发路线
+1.0.0 作为新的稳定源码和数据兼容基线。1.0.x 维护；Stage 14 自建个人语料库（多个独立语料库，书/章/片段、排除范围、研究元数据、原文追溯，具体结构与界面待共同设计）；Stage 15 高级检索、KWIC、词频、标准化词频、词形还原、分词、搭配；Stage 16 学术研究辅助；Stage 17 Windows/跨设备。具体版本号不冻结。任何可提供可靠文字的格式应共享研究能力。默认累计增量包交付，各主要阶段归档完整源码、校验清单与交接记录。

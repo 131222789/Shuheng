@@ -1,33 +1,38 @@
-# Gradle files
-.gradle/
-build/
-
-# Local configuration file (sdk path, etc)
 local.properties
+.build-tools/
+.gradle/
+app/build/
+app/.cxx/
+native-output/
+third_party/native-formats/downloads/
+third_party/native-formats/src/
+__pycache__/
+*.class
+app/src/main/assets/reader_fonts/*.woff2
 
-# Log/OS Files
-*.log
-
-# Android Studio generated files and folders
-captures/
-.externalNativeBuild/
-.cxx/
-*.apk
-output.json
-
-# IntelliJ
-*.iml
+# Private credentials, local settings and generated files
 .idea/
-misc.xml
-deploymentTargetDropDown.xml
-render.experimental.xml
-
-# Keystore files
+.vscode/
+.env
+.env.*
 *.jks
 *.keystore
-
-# Google Services (e.g. APIs or Firebase)
-google-services.json
-
-# Android Profiling
-*.hprof
+*.p12
+*.pfx
+*.pem
+*.key
+keystore.properties
+signing.properties
+*.apk
+*.aab
+*.log
+*.pyc
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+*.sqlite-wal
+*.sqlite-shm
+.DS_Store
+Thumbs.db

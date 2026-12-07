@@ -1,0 +1,15 @@
+"""Compile the actual cover cache against minimal Android-shaped fixtures; not Android decoding."""
+from pathlib import Path
+import tempfile,subprocess
+root=Path(__file__).resolve().parents[2];j=root/'app/src/main/java/org/calibreport/probe'
+files={
+ 'android/graphics/Bitmap.java':'''package android.graphics; public class Bitmap {final int size; Bitmap(int s){size=s;} public int getAllocationByteCount(){return size;}}''',
+ 'android/graphics/BitmapFactory.java':'''package android.graphics; public class BitmapFactory {public static int calls, sample;public static boolean fail;public static class Options {public boolean inJustDecodeBounds;public int outWidth,outHeight,inSampleSize;}public static Bitmap decodeFile(String path,Options o){calls++;if(fail)throw new OutOfMemoryError();if(o.inJustDecodeBounds){o.outWidth=2400;o.outHeight=1200;return null;}sample=o.inSampleSize;return new Bitmap(4*(2400/sample)*(1200/sample));}}''',
+ 'android/util/LruCache.java':'''package android.util; import java.util.*; public class LruCache<K,V> {final LinkedHashMap<K,V> map=new LinkedHashMap<>(16,.75f,true);final int max;public LruCache(int n){max=n;}protected int sizeOf(K k,V v){return 1;}public V get(K k){return map.get(k);}public V put(K k,V v){V old=map.put(k,v);while(map.entrySet().stream().mapToInt(e->sizeOf(e.getKey(),e.getValue())).sum()>max)map.remove(map.keySet().iterator().next());return old;}public void evictAll(){map.clear();}}''',
+ 'org/calibreport/probe/CoverTest.java':'''package org.calibreport.probe;import android.graphics.*;import java.io.*;import java.nio.file.*;public class CoverTest{static int n;static void check(boolean b){if(!b)throw new AssertionError("assertion "+(n+1));n++;}public static void main(String[] a)throws Exception{File f=new File(a[0],"cover.jpg");CoverCache c=new CoverCache();check(c.get(f)==null);Files.write(f.toPath(),new byte[]{1});Bitmap b=c.get(f);check(b!=null);check(BitmapFactory.sample==8);check(BitmapFactory.calls==2);check(c.get(f)==b);check(BitmapFactory.calls==2);Files.write(f.toPath(),new byte[]{1,2});check(c.get(f)!=b);check(BitmapFactory.calls==4);c.clear();check(c.get(f)!=b);check(BitmapFactory.calls==6);BitmapFactory.fail=true;c.clear();check(c.get(f)==null);BitmapFactory.fail=false;check(c.get(f)!=null);File first=new File(a[0],"0.jpg");Files.write(first.toPath(),new byte[]{1});Bitmap old=c.get(first);for(int i=1;i<100;i++){File next=new File(a[0],i+".jpg");Files.write(next.toPath(),new byte[]{1});c.get(next);}check(c.get(first)!=old);f.delete();check(c.get(f)==null);System.out.println("PASS "+n+" cover cache assertions (Android-shaped decode/LRU fixtures)");}}'''
+}
+with tempfile.TemporaryDirectory() as d:
+ d=Path(d)
+ for name,code in files.items():
+  p=d/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(code,encoding='utf-8')
+ subprocess.run(['javac','-encoding','UTF-8','-d',str(d),*[str(d/k) for k in files],str(j/'CoverCache.java')],check=True);subprocess.run(['java','-cp',str(d),'org.calibreport.probe.CoverTest',str(d)],check=True)

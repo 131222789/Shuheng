@@ -1,2 +1,9 @@
-# Auto detect text files and perform LF normalization
+# Preserve exact bytes of content-hashed reader resources on Windows and Linux.
 * text=auto
+*.py text eol=lf
+tools/*.js text eol=lf
+tools/*.html text eol=lf
+app/src/main/assets/reader/routes.json text eol=lf
+app/src/main/assets/reader/*.bin -text
+app/src/main/assets/reader_fonts/OFL-SourceHanSerif.txt -text
+*.cmd text eol=crlf

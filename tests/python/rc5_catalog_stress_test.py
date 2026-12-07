@@ -1,0 +1,18 @@
+"""Compile actual catalog query code and compare against the former comparison semantics."""
+from pathlib import Path
+import tempfile, subprocess
+root=Path(__file__).resolve().parents[2];j=root/'app/src/main/java/org/calibreport/probe'
+fixture='''package org.calibreport.probe;
+import java.util.*;import java.text.*;
+class BookLibrary {static class Entry {String key,title,author,publisher,language,date,uri;List<String> tags;long recent;Entry(int i){key=String.format("%064x",i);title=(i%3==0?"俄语文献":i%3==1?"Русская книга":"文集")+((i*971)%12017);author=i%2==0?"Толстой":"陀思妥耶夫斯基、作者";publisher=i%2==0?"Ａ出版社":"B出版社";language=i%2==0?"ru":"zh";date=i%5==0?"未知":i%5==1?"2004":i%5==2?"2004-03":i%5==3?"2011-12-07T12:00:00":"1999-02-02";uri=i%3==0?"content://example":"";tags=List.of(i%2==0?"研究":"小说"," 文学".trim());recent=i%1234;}}}
+public class CatalogStress {
+ static String date(String s){s=s.trim();if(!s.matches("[0-9]{4}(-[0-9]{2}(-[0-9]{2}([Tt ].*)?)?)?"))return "";return s.length()>=10?s.substring(0,10):s.length()==7?s+"-00":s+"-00-00";}
+ static List<BookLibrary.Entry> baseline(List<BookLibrary.Entry> all,String q,BookQuery.Category cat,String v,BookQuery.Order order){List<BookLibrary.Entry> out=new ArrayList<>();for(var e:all){if(!BookQuery.matches(e,cat,v))continue;String hay=BookQuery.norm(String.join("\\n",e.title,e.author,e.publisher,e.language,e.date,String.join("\\n",e.tags)));boolean match=true;for(String token:BookQuery.norm(q).split("\\\\s+"))if(!hay.contains(token)){match=false;break;}if(match)out.add(e);}Collator col=Collator.getInstance(Locale.SIMPLIFIED_CHINESE);Comparator<String> text=col::compare;Comparator<BookLibrary.Entry> title=Comparator.comparing(e->e.title,text),cmp;switch(order){case TITLE:cmp=title;break;case AUTHOR:cmp=Comparator.comparing(e->e.author,text);break;case DATE:cmp=Comparator.comparing((BookLibrary.Entry e)->date(e.date)).reversed();break;default:cmp=Comparator.comparingLong((BookLibrary.Entry e)->e.recent).reversed();}out.sort(cmp.thenComparing(title).thenComparing(e->e.key));return out;}
+ public static void main(String[] args){List<BookLibrary.Entry> all=new ArrayList<>();for(int i=0;i<10000;i++)all.add(new BookLibrary.Entry(i));Collections.shuffle(all,new Random(31));int n=0;
+ for(var order:BookQuery.Order.values())for(String[] test:new String[][]{{"ALL","",""},{"ALL","русская",""},{"ALL","研究 a出版社",""},{"TAG","","研究"},{"AUTHOR","","作者"},{"STORAGE","","托管"},{"PUBLISHER","","a出版社"},{"LANGUAGE","","RU"}}){var cat=BookQuery.Category.valueOf(test[0]);var a=baseline(all,test[1],cat,test[2],order);var b=BookQuery.select(all,test[1],cat,test[2],order);if(!a.equals(b))throw new AssertionError(order+" "+Arrays.toString(test));n++;}
+ // Median of five runs on the same corpus, after parity checks have warmed both implementations.
+ long[] old=new long[5],now=new long[5];for(int i=0;i<5;i++){long t=System.nanoTime();baseline(all,"",BookQuery.Category.ALL,"",BookQuery.Order.TITLE);old[i]=System.nanoTime()-t;t=System.nanoTime();BookQuery.select(all,"",BookQuery.Category.ALL,"",BookQuery.Order.TITLE);now[i]=System.nanoTime()-t;}Arrays.sort(old);Arrays.sort(now);System.out.printf("PASS %d order/filter parity cases, 10000 entries; desktop title-sort median %.1f -> %.1f ms%n",n,old[2]/1e6,now[2]/1e6);
+ }
+}'''
+with tempfile.TemporaryDirectory() as d:
+ d=Path(d);p=d/'CatalogStress.java';p.write_text(fixture,encoding='utf-8');subprocess.run(['javac','-encoding','UTF-8','-d',str(d),str(p),str(j/'BookQuery.java')],check=True);subprocess.run(['java','-Xmx256m','-cp',str(d),'org.calibreport.probe.CatalogStress'],check=True,timeout=100)

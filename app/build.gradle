@@ -1,0 +1,50 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'org.calibreport.probe'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'org.shuheng.reader'
+        minSdk 26
+        targetSdk 34
+        versionCode 164
+        versionName '1.1.1'
+    }
+    signingConfigs {
+        if (['SHUHENG_KEYSTORE','SHUHENG_STORE_PASSWORD','SHUHENG_KEY_ALIAS','SHUHENG_KEY_PASSWORD'].every { System.getenv(it) }) {
+            releaseLocal {
+                storeFile file(System.getenv('SHUHENG_KEYSTORE'))
+                storePassword System.getenv('SHUHENG_STORE_PASSWORD')
+                keyAlias System.getenv('SHUHENG_KEY_ALIAS')
+                keyPassword System.getenv('SHUHENG_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (signingConfigs.findByName('releaseLocal') != null) signingConfig signingConfigs.releaseLocal
+            minifyEnabled false
+        }
+    }
+    packaging { jniLibs { useLegacyPackaging = false } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+tasks.named('preBuild').configure {
+    doFirst {
+        project.delete(file('src/main/assets/reader_fonts/SourceHanSansCN-VF.ttf.woff2'), file('src/main/assets/reader_fonts/OFL-SourceHanSans.txt'))
+        if (!file('src/main/assets/reader/routes.json').isFile()) throw new GradleException('Run prepare_assets.cmd first.')
+    }
+}
+
+// Both native decoders are mandatory in the unified ARM64 app.
+// The supported build_apk.cmd entry point prepares sources and forces fresh CMake configuration.
+android {
+    ndkVersion '27.2.12479018'
+    defaultConfig {
+        ndk { abiFilters 'arm64-v8a' }
+        externalNativeBuild { cmake {
+            arguments "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON", "-DANDROID_STL=c++_static", "-DSHUHENG_AZW3=ON", "-DSHUHENG_DJVU=ON", "-DCMAKE_SUPPRESS_REGENERATION=ON", "-DCMAKE_OBJECT_PATH_MAX=200"
+            targets.addAll(["mobi", "shuheng_azw3", "djvulibre", "shuheng_djvu"])
+        } }
+    }
+    externalNativeBuild { cmake { path file('src/main/cpp/CMakeLists.txt'); version '3.22.1' } }
+}

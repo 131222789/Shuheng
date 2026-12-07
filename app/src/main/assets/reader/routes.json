@@ -1,0 +1,14 @@
+{
+  "/continuous-reader": {
+    "mime": "text/html",
+    "file": "55b888124fbd0353f57592cdaa9f667e053873efce25a96cdd3690c40aad3b29.bin"
+  },
+  "/continuous-reader.js": {
+    "mime": "text/javascript",
+    "file": "86b7ebceda4885fa545047b51a1dec584a01b474accc624fcd361cdc0f61ca98.bin"
+  },
+  "/reader-menu.js": {
+    "mime": "text/javascript",
+    "file": "270ece51a9eafbbc499864462ea1939fdcc79fe43524bee573add190b56a6504.bin"
+  }
+}
