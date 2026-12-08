@@ -44,4 +44,14 @@ jobs:
       - name: Build and validate debug APK
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         run: python tools/build_native.py
-      # No automatic binary publication. The debug signing key is ephemeral.
+      - name: Upload verified debug APK (test only)
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shuheng-1.1.2-debug-arm64
+          path: |
+            native-output/shuheng-1.1.2-debug-arm64.apk
+            native-output/shuheng-1.1.2-debug-arm64.apk.sha256
+          if-no-files-found: error
+          retention-days: 14
+      # Debug artifacts are not formal releases; the CI signing key is ephemeral.

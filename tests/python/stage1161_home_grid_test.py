@@ -14,7 +14,7 @@ assert 'new android.graphics.drawable.InsetDrawable(ripple,dp(2),dp(5),dp(2),dp(
 assert 'appendThreeColumnMenu(panel,layout,marks,annotate,spreadRow,textRow);' in pdf
 assert 'appendMenuButtons(' not in pdf
 cmd=(root/'build_apk.cmd').read_bytes();cmd.decode('ascii');assert b'\n' not in cmd.replace(b'\r\n',b'')
-assert b'Shuheng 1.1.1' in cmd
+assert b'Shuheng 1.1.2' in cmd
 method=pdf.split('    private void appendThreeColumnMenu(',1)[1].split('\n    }',1)[0]+'\n    }'
 method='private void appendThreeColumnMenu('+method
 # Stub only Android's parent/child and layout-parameter contract. Preserve original method verbatim.

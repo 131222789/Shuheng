@@ -38,7 +38,7 @@ def prepare(root=ROOT):
         os.replace(temp, dest / name)
         routes[path] = {'mime': mime, 'file': name}
     temp = dest / 'routes.json.tmp'
-    temp.write_text(json.dumps(routes, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    temp.write_bytes((json.dumps(routes, ensure_ascii=False, indent=2) + '\n').encode('utf-8'))
     os.replace(temp, dest / 'routes.json')
     removed = prune(dest, {r['file'] for r in routes.values()})
     print(f'Prepared {len(routes)} unified reader routes; removed {removed} unreferenced payloads.')

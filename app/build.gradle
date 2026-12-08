@@ -6,8 +6,8 @@ android {
         applicationId 'org.shuheng.reader'
         minSdk 26
         targetSdk 34
-        versionCode 164
-        versionName '1.1.1'
+        versionCode 165
+        versionName '1.1.2'
     }
     signingConfigs {
         if (['SHUHENG_KEYSTORE','SHUHENG_STORE_PASSWORD','SHUHENG_KEY_ALIAS','SHUHENG_KEY_PASSWORD'].every { System.getenv(it) }) {

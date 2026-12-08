@@ -21,6 +21,6 @@ const safe=new Map(store);location.origin='https://example.com';assert.equal(run
 store.set(b,'bad');const broken=new Map(store);assert.equal(run(2),false);assert.deepEqual(store,broken);console.log('PASS global color read/write, independent book overrides, all-book follow, unchanged formatting/presets, rollback and origin guard');
 '''
     f=d/'test.js';f.write_text(code,encoding='utf8');subprocess.run(['node',str(f)],check=True)
-s=(j/'MainActivity.java').read_text();assert 'appRoot.addView(panel,new FrameLayout.LayoutParams(-1,-1))' in s;assert 'if(managementPage!=null){if(!importing)backManagement();return;}' in s;assert s.count('"/__color_management__".equals(')==2;assert 'if(!reading){persistReadingSessions(false);recreate();return;}' in s;assert 'if(shelfThemeDirty){shelfThemeDirty=false;persistReadingSessions(false);recreate();}' in s
+s=(j/'MainActivity.java').read_text();assert 'appRoot.addView(panel,new FrameLayout.LayoutParams(-1,-1))' in s;assert 'if(managementPage!=null){if(!importing)backManagement();return;}' in s;assert s.count('"/__color_management__".equals(')==2;assert 'if(!reading){persistReadingSessions(false);recreate();return;}' in s;assert 'if(shelfThemeDirty){shelfThemeDirty=false;persistReadingSessions(false);recreate();return;}' in s
 assert 'if(managementPage!=null)appRoot.removeView(managementPage)' in s
 print('PASS native page and primary/reference route integration checks (static)')

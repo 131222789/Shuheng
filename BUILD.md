@@ -1,6 +1,6 @@
 # 构建指南 / Build guide
 
-当前源码基线：1.1.1 / 164，包名 `org.shuheng.reader`，仅 arm64-v8a。Git 工作树不需要以前的累计补丁或名为 `223` 的相邻项目。
+当前源码版本：1.1.2 / 165，包名 `org.shuheng.reader`，仅 arm64-v8a。Git 工作树不需要以前的累计补丁或名为 `223` 的相邻项目。
 
 ## 1. 环境
 
@@ -28,9 +28,9 @@ python3 tools/build_native.py --check-only
 python3 tools/build_native.py
 ```
 
-也可以双击 `build_apk.cmd` 直接执行 Windows 构建。构建器负责生成阅读器资源，校验字体及上游源包，编译四个必需原生共享库，并验证 APK 包名、版本、签名、ELF、16 KiB 对齐及资源。预期调试产物为 `native-output/shuheng-1.1.1-debug-arm64.apk`，另有 SHA-256 文件和日志。
+也可以双击 `build_apk.cmd` 直接执行 Windows 构建。构建器负责生成阅读器资源，校验字体及上游源包，编译四个必需原生共享库，并验证 APK 包名、版本、签名、ELF、16 KiB 对齐及资源。预期调试产物为 `native-output/shuheng-1.1.2-debug-arm64.apk`，另有 SHA-256 文件和日志。
 
-`--prepare-only` 不需要 SDK/Gradle，但会准备完整资源；`--check-only` 检查项目和阅读器资源，字体缺失时也会尝试下载。新加入的 Linux 路径尚未完成 Android 全量验证。直接执行 Gradle 前必须准备依赖。
+`--prepare-only` 不需要 SDK/Gradle，但会准备完整资源；`--check-only` 检查项目和阅读器资源，字体缺失时也会尝试下载。1.1.1 已通过 Linux CI 和 Windows 本地构建；本版本仍需复验。直接执行 Gradle 前必须准备依赖。
 
 ## 3. 已有开发环境的离线复用
 
@@ -47,7 +47,7 @@ py -3 tools/build_native.py --reuse-from "D:\path\5.1"
 - `third_party/native-formats/downloads/libmobi-85dcfe803fc2a21020ddcf15c3eb66b93d388add.zip`
 - `third_party/native-formats/downloads/djvulibre-3.5.30.tar.gz`
 
-这三项被 Git 忽略，构建器会检查本地文件内容并重新提取原生源包。字体官方下载路径是 Adobe 的 `2.003R` tag 中 `Variable/WOFF2/TTF/Subset/SourceHanSerifCN-VF.ttf.woff2`；已有字体哈希已验证，但此次离线环境不能验证该 URL 下载的实际字节。若哈希不符，使用已有精确匹配的资源，并先核实上游版本，不能随意修改哈希。OFL 文本随仓库保留。
+这三项被 Git 忽略，构建器会检查本地文件内容并重新提取原生源包。字体官方下载路径是 Adobe 的 `2.003R` tag 中 `Variable/WOFF2/TTF/Subset/SourceHanSerifCN-VF.ttf.woff2`；已有字体哈希及 1.1.1 CI 资源准备均已验证。若哈希不符，使用已有精确匹配的资源，并先核实上游版本，不能随意修改哈希。OFL 文本随仓库保留。
 
 ## 4. 测试
 
@@ -61,6 +61,10 @@ python3 tests/run_regression.py --skip-browser
 
 ## 5. 发布签名
 
-调试签名不用于正式分发。只有通过本地正式密钥签名及合规检查才可公开 APK。设置 `SHUHENG_KEYSTORE`（绝对路径）、`SHUHENG_STORE_PASSWORD`、`SHUHENG_KEY_ALIAS`、`SHUHENG_KEY_PASSWORD`，再执行 `python3 tools/build_native.py --release --expected-cert <证书SHA256>`（将占位符替换成64位十六进制证书指纹）。绝对不要提交这些值、密钥文件或含有它们的配置。GitHub Actions 只做调试构建验证，不发布安装包。
+调试签名不用于正式分发。只有通过本地正式密钥签名及合规检查才可公开 APK。设置 `SHUHENG_KEYSTORE`（绝对路径）、`SHUHENG_STORE_PASSWORD`、`SHUHENG_KEY_ALIAS`、`SHUHENG_KEY_PASSWORD`，再执行 `python3 tools/build_native.py --release --expected-cert <证书SHA256>`（将占位符替换成64位十六进制证书指纹）。绝对不要提交这些值、密钥文件或含有它们的配置。GitHub Actions 在全部检查成功后上传调试 APK 及 SHA-256 为测试产物，保留 14 天，不创建正式 Release。正式发布签名可使用交互脚本 `python3 tools/release_local.py`（Windows：`py -3 tools/release_local.py`），密码仅从本次终端交互读取。完整步骤见 [发布指南](docs/RELEASING.md)。
 
 与原安装签名不同的 APK 无法直接覆盖升级，先确认完整备份与恢复流程。详见 `docs/RELEASE_1_0_0.md`。
+
+## 6. Windows HTTPS 证书异常
+
+若 Python 报 `CERTIFICATE_VERIFY_FAILED`，检查系统时间、根证书与代理拦截设置。不要关闭 TLS 校验。已验证的三个缓存文件可按第 3 节放入当前工程，无须保留 223 或 5.1。Gradle、JDK、SDK 应位于独立工具目录，环境变量不得依赖已删除的旧工程。

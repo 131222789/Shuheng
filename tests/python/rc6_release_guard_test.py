@@ -5,8 +5,8 @@ from unittest.mock import patch
 root=Path(__file__).resolve().parents[2];sys.path.insert(0,str(root/'tools'))
 import build_native as b
 b.validate_project(root);b.reader_assets(root)
-assert b.CODE==164 and b.VERSION=='1.1.1'
-assert b.OUTPUT=='shuheng-1.1.1-debug-arm64.apk' and b.RELEASE_OUTPUT=='shuheng-1.1.1-release-arm64.apk'
+assert b.CODE==165 and b.VERSION=='1.1.2'
+assert b.OUTPUT=='shuheng-1.1.2-debug-arm64.apk' and b.RELEASE_OUTPUT=='shuheng-1.1.2-release-arm64.apk'
 a='a'*64
 cert=f'Signer #1 certificate SHA-256 digest: {a}\n'
 def check_fail(outputs,expected=None,release=False):

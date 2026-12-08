@@ -21,5 +21,5 @@ assert 'q.book.equals(book.key)' in service and 'if(!alive()||!dialog.isShowing(
 assert 'openSource.accept(q)' in detail and 'showQuoteExportMenu(Collections.singletonList(q)' in detail
 assert 'original.withSource(service.get().resolveQuoteSource(original.book))' in detail
 assert 'quoteStore().edit' not in detail and 'quoteStore().add' not in detail
-assert '书衡 1.1.1' in s
+assert '书衡 1.1.2' in s
 print('PASS 18 template/detail integration guards (static)')

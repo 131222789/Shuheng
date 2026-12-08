@@ -162,6 +162,11 @@ public class MainActivity extends Activity {
     private boolean colorBusy, shelfThemeDirty;
     private int colorOperation;
     private java.util.function.BooleanSupplier quoteHomeBack;
+    private Runnable saveQuoteHomeState;
+    private String quoteHomeQuery="",quoteHomeGroup;
+    private int quoteHomeFirst,quoteHomeTop;
+    private ListView corpusHomeList;
+    private final Map<String,int[]> corpusScroll=new HashMap<>();
     private boolean readerBackPending;
     private int readerBackSerial;
     private Button shelfBooksTab, shelfQuotesTab, shelfCorpusTab;
@@ -513,7 +518,7 @@ public class MainActivity extends Activity {
                 if("/".equals(u.getPath()))return true;
                 if("/__color_management__".equals(u.getPath())){if(reading&&imported!=null&&!importing&&!exportReading)showColorManagement(v);return true;}
                 if("/__screen_direction__".equals(u.getPath())){if(reading&&imported!=null&&!importing&&!exportReading)chooseScreenOrientation(readerUi(u));return true;}
-                if("/__library__".equals(u.getPath())){if(reading&&imported!=null&&!importing&&!exportReading)showLibrary();return true;}
+                if("/__library__".equals(u.getPath())){if(reading&&imported!=null&&!importing&&!exportReading)showLibrary(true);return true;}
                 if("/__image_action__".equals(u.getPath())){if(reading&&imported!=null)imageAction(u.getQueryParameter("action"),u.getQueryParameter("path"));return true;}
                 if("/__collect_quote__".equals(u.getPath())){collectQuote(v,imported);return true;}
                 if("/__copy_text__".equals(u.getPath())){if(reading&&imported!=null)copyReaderText();return true;}
@@ -929,30 +934,35 @@ public class MainActivity extends Activity {
             quoteTask(()->{QuoteStore store=quoteStore();if(fresh)store.add(draft[0].edited(groups,memo));else store.edit(q.id,groups,memo);return null;},ignored->{dialog.dismiss();after.run();},()->{save.setEnabled(true);dialog.setCancelable(true);dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(true);collection.setEnabled(true);note.setEnabled(true);rangeButton.setEnabled(ranges.size()>1);});
         });
     }
-    private void selectShelfTab(boolean quotes){
-        shelfBooksTab.setSelected(!quotes);shelfQuotesTab.setSelected(quotes);shelfCorpusTab.setSelected(false);styleHomeButton(shelfCorpusTab,false);
-        styleHomeButton(shelfBooksTab,!quotes);styleHomeButton(shelfQuotesTab,quotes);
-        shelfBookContent.setVisibility(quotes?View.GONE:View.VISIBLE);
-        libraryImport.setVisibility(quotes?View.INVISIBLE:View.VISIBLE);
-        libraryMore.setVisibility(quotes?View.INVISIBLE:View.VISIBLE);
+    // The three home destinations are peers. Keep the outgoing view visible until
+    // its replacement is ready; removing a panel must not select the book tab.
+    private enum ShelfTab { BOOKS, QUOTES, CORPUS }
+    private void selectShelfTab(ShelfTab tab){
+        boolean books=tab==ShelfTab.BOOKS,quotes=tab==ShelfTab.QUOTES,corpus=tab==ShelfTab.CORPUS;
+        shelfBooksTab.setSelected(books);shelfQuotesTab.setSelected(quotes);shelfCorpusTab.setSelected(corpus);
+        styleHomeButton(shelfBooksTab,books);styleHomeButton(shelfQuotesTab,quotes);styleHomeButton(shelfCorpusTab,corpus);
+        shelfBookContent.setVisibility(books?View.VISIBLE:View.GONE);
+        libraryImport.setVisibility(books?View.VISIBLE:View.INVISIBLE);libraryMore.setVisibility(books?View.VISIBLE:View.INVISIBLE);
     }
-    private void showBooksHome(){
-        if(shelfCorpusContent!=null){libraryView.removeView(shelfCorpusContent);shelfCorpusContent=null;activeCorpusId=null;}
+    private void rememberCorpusScroll(){
+        if(corpusHomeList!=null){View child=corpusHomeList.getChildAt(0);corpusScroll.put(activeCorpusId==null?"":activeCorpusId,new int[]{corpusHomeList.getFirstVisiblePosition(),child==null?0:child.getTop()});}
+    }
+    private void detachResearchHome(){
+        if(shelfCorpusContent!=null){rememberCorpusScroll();libraryView.removeView(shelfCorpusContent);shelfCorpusContent=null;activeCorpusId=null;corpusHomeList=null;}
         if(shelfQuoteContent!=null){
+            if(saveQuoteHomeState!=null)saveQuoteHomeState.run();
             ((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(shelfQuoteContent.getWindowToken(),0);
-            libraryView.removeView(shelfQuoteContent);shelfQuoteContent=null;quoteHomeBack=null;
+            libraryView.removeView(shelfQuoteContent);shelfQuoteContent=null;quoteHomeBack=null;saveQuoteHomeState=null;
         }
-        selectShelfTab(false);
-        libraryView.requestFocus();
     }
+    private void showBooksHome(){detachResearchHome();selectShelfTab(ShelfTab.BOOKS);libraryView.requestFocus();}
     private boolean quoteHomeCurrent(LinearLayout panel){return !reading&&shelfQuoteContent==panel&&libraryView.getVisibility()==View.VISIBLE;}
     private void showQuotes(){
         if(importing||reading||!alive()||shelfQuoteContent!=null)return;
-        if(shelfCorpusContent!=null)showBooksHome();
         ((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(librarySearch.getWindowToken(),0);
         busy(true);quoteTask(()->quoteSnapshot(),snapshot->{busy(false);if(!reading)renderQuotes(snapshot);},()->busy(false));
     }
-    private void showCorpusHome(){if(importing||reading||!alive())return;if(shelfCorpusContent!=null&&activeCorpusId==null)return;showBooksHome();loadCorpusPage(null);}
+    private void showCorpusHome(){if(importing||reading||!alive())return;if(shelfCorpusContent!=null&&activeCorpusId==null)return;loadCorpusPage(null);}
     private void loadCorpusPage(String id){corpusAction(()->id);}
     private void corpusAction(java.util.concurrent.Callable<String> operation){
         if(importing||reading||!alive())return;busy(true);
@@ -965,20 +975,26 @@ public class MainActivity extends Activity {
     }
     private void renderCorpusPage(CorpusCatalog catalog,List<BookLibrary.Entry> books,String requested){
         CorpusCatalog.Corpus found=null;for(CorpusCatalog.Corpus c:catalog.corpora)if(c.id.equals(requested)){found=c;break;}final CorpusCatalog.Corpus current=found;
-        showBooksHome();UiStyle ui=shelfUi();LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setBackgroundColor(ui.bg);panel.setFocusableInTouchMode(true);
-        shelfCorpusContent=panel;activeCorpusId=current==null?null:current.id;libraryView.addView(panel,new LinearLayout.LayoutParams(-1,0,1));shelfBookContent.setVisibility(View.GONE);libraryImport.setVisibility(View.INVISIBLE);libraryMore.setVisibility(View.INVISIBLE);shelfBooksTab.setSelected(false);styleHomeButton(shelfBooksTab,false);shelfCorpusTab.setSelected(true);styleHomeButton(shelfCorpusTab,true);
-        LinearLayout bar=new LinearLayout(this);bar.setGravity(android.view.Gravity.CENTER_VERTICAL);if(current!=null){Button back=shelfButton("返回",false);back.setOnClickListener(v->loadCorpusPage(null));bar.addView(back,new LinearLayout.LayoutParams(-2,dp(44)));}TextView title=shelfText(current==null?"个人语料库":current.name,17,ui.fg);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);bar.addView(title,new LinearLayout.LayoutParams(0,dp(44),1));
-        Button add=shelfButton(current==null?"新建":"添加语料",false);bar.addView(add,new LinearLayout.LayoutParams(-2,dp(44)));panel.addView(bar);
+        detachResearchHome();UiStyle ui=shelfUi();LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setBackgroundColor(ui.bg);panel.setFocusableInTouchMode(true);
+        shelfCorpusContent=panel;activeCorpusId=current==null?null:current.id;libraryView.addView(panel,new LinearLayout.LayoutParams(-1,0,1));selectShelfTab(ShelfTab.CORPUS);
+        LinearLayout bar=new LinearLayout(this);bar.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        // Equal side slots keep the title on the screen centre, regardless of button count.
+        int side=dp(current==null?64:120);
+        LinearLayout left=new LinearLayout(this);left.setGravity(android.view.Gravity.LEFT|android.view.Gravity.CENTER_VERTICAL);bar.addView(left,new LinearLayout.LayoutParams(side,dp(44)));
+        if(current!=null){Button back=shelfButton("返回",false);back.setOnClickListener(v->loadCorpusPage(null));left.addView(back,new LinearLayout.LayoutParams(dp(56),dp(44)));}
+        TextView title=shelfText(current==null?"个人语料库":current.name,17,ui.fg);title.setGravity(android.view.Gravity.CENTER);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);bar.addView(title,new LinearLayout.LayoutParams(0,dp(44),1));
+        LinearLayout right=new LinearLayout(this);right.setGravity(android.view.Gravity.RIGHT|android.view.Gravity.CENTER_VERTICAL);bar.addView(right,new LinearLayout.LayoutParams(side,dp(44)));
+        Button add=shelfButton(current==null?"新建":"添加语料",false);right.addView(add,new LinearLayout.LayoutParams(dp(64),dp(44)));panel.addView(bar);
         Map<String,BookLibrary.Entry> available=new HashMap<>();for(BookLibrary.Entry b:books)available.put(b.key,b);List<String> labels=new ArrayList<>();List<CorpusCatalog.Unit> units=new ArrayList<>();Set<String> memberKeys=new HashSet<>();
         if(current==null){Map<String,Integer> counts=new HashMap<>();for(CorpusCatalog.Unit u:catalog.units)counts.put(u.corpus,counts.getOrDefault(u.corpus,0)+1);for(CorpusCatalog.Corpus c:catalog.corpora)labels.add(c.name+"\n"+counts.getOrDefault(c.id,0)+" 项语料");add.setOnClickListener(v->corpusName(null,""));}
-        else{Button manage=shelfButton("管理",false);bar.addView(manage,new LinearLayout.LayoutParams(-2,dp(44)));manage.setOnClickListener(v->{if(importing)return;ui.dialog().setTitle(current.name).setItems(new String[]{"重命名","删除语料库"},(d,i)->{if(i==0)corpusName(current.id,current.name);else ui.dialog().setTitle("删除语料库？").setMessage("仅删除此语料库及成员关系，不删除原书、引文或其他语料库。").setNegativeButton("取消",null).setPositiveButton("删除",(a,b)->corpusAction(()->{ResearchDatabase.get(this).deleteCorpus(current.id);return null;})).show();}).setNegativeButton("取消",null).show();});
+        else{Button manage=shelfButton("管理",false);right.addView(manage,new LinearLayout.LayoutParams(dp(56),dp(44)));manage.setOnClickListener(v->{if(importing)return;ui.dialog().setTitle(current.name).setItems(new String[]{"重命名","删除语料库"},(d,i)->{if(i==0)corpusName(current.id,current.name);else ui.dialog().setTitle("删除语料库？").setMessage("仅删除此语料库及成员关系，不删除原书、引文或其他语料库。").setNegativeButton("取消",null).setPositiveButton("删除",(a,b)->corpusAction(()->{ResearchDatabase.get(this).deleteCorpus(current.id);return null;})).show();}).setNegativeButton("取消",null).show();});
             for(CorpusCatalog.Unit u:catalog.units)if(u.corpus.equals(current.id)){units.add(u);if("book".equals(u.kind))memberKeys.add(u.book);BookLibrary.Entry b=available.get(u.book);String label="book".equals(u.kind)&&b!=null?b.title:u.title;String detail=corpusKind(u);if(!"text".equals(u.kind)){detail+="  "+(b==null?"原书已移出书库":b.format);if(!"book".equals(u.kind))try{int n=CorpusRange.decode(u.selector).excluded.size();if(n>0)detail+="  排除 "+n+" 处";}catch(IOException ignored){}}labels.add(label+"\n"+detail);}
             add.setOnClickListener(v->{if(!importing)corpusAdd(current.id,books,memberKeys);});
         }
         if(labels.isEmpty()){TextView empty=shelfText(current==null?"尚未创建语料库":"尚未添加语料",14,ui.muted);empty.setPadding(0,dp(12),0,0);panel.addView(empty);}
         ListView list=new ListView(this);list.setDivider(new android.graphics.drawable.ColorDrawable(ui.line));list.setDividerHeight(dp(1));list.setSelector(UiStyle.ripple(this,Color.TRANSPARENT,ui.fg,0));panel.addView(list,new LinearLayout.LayoutParams(-1,0,1));
         list.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_list_item_1,labels){@Override public View getView(int pos,View convert,ViewGroup parent){TextView row=convert instanceof TextView?(TextView)convert:shelfText("",15,ui.fg);row.setText(getItem(pos));row.setTextColor(ui.fg);row.setPadding(dp(10),dp(12),dp(10),dp(12));row.setMinHeight(dp(64));return row;}});
-        list.setOnItemClickListener((p,v,pos,id)->{if(importing)return;if(current==null){loadCorpusPage(catalog.corpora.get(pos).id);return;}CorpusCatalog.Unit u=units.get(pos);corpusUnitMenu(u,available.get(u.book));});panel.requestFocus();
+        list.setOnItemClickListener((p,v,pos,id)->{if(importing)return;if(current==null){loadCorpusPage(catalog.corpora.get(pos).id);return;}CorpusCatalog.Unit u=units.get(pos);corpusUnitMenu(u,available.get(u.book));});corpusHomeList=list;int[] saved=corpusScroll.get(activeCorpusId==null?"":activeCorpusId);if(saved!=null&&!labels.isEmpty())list.setSelectionFromTop(Math.max(0,Math.min(saved[0],labels.size()-1)),saved[1]);panel.requestFocus();
     }
     private interface CorpusJob<T>{T run()throws Exception;}
     private <T> void corpusRead(String message,CorpusJob<T> task,java.util.function.Consumer<T> done){
@@ -1060,11 +1076,12 @@ public class MainActivity extends Activity {
         }).setNegativeButton("取消",null).show();
     }
     private void renderQuotes(QuoteStore.Snapshot initial){
+        detachResearchHome();
         UiStyle ui=shelfUi();
         LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(0,dp(4),0,0);panel.setBackgroundColor(ui.bg);
-        final QuoteStore.Snapshot[] state={initial};final String[] chosen={null};final boolean[] selecting={false},loading={false};final Set<String> selected=new LinkedHashSet<>();
+        final QuoteStore.Snapshot[] state={initial};final String[] chosen={QuoteStore.DEFAULT_COLLECTION.equals(quoteHomeGroup)||(quoteHomeGroup!=null&&initial.groups.contains(quoteHomeGroup))?quoteHomeGroup:null};final boolean[] selecting={false},loading={false};final Set<String> selected=new LinkedHashSet<>();
         LinearLayout controls=new LinearLayout(this);Button scope=shelfButton("全部引文",false),manage=shelfButton("管理",false),select=shelfButton("多选",false);scope.setSingleLine(true);scope.setEllipsize(android.text.TextUtils.TruncateAt.END);controls.addView(scope,new LinearLayout.LayoutParams(0,dp(44),1));controls.addView(manage,new LinearLayout.LayoutParams(dp(68),dp(44)));controls.addView(select,new LinearLayout.LayoutParams(dp(68),dp(44)));panel.addView(controls);
-        EditText query=new EditText(this);query.setSingleLine(true);query.setHint("检索正文、书名、作者、备注");ui.input(query);panel.addView(query,new LinearLayout.LayoutParams(-1,dp(48)));
+        EditText query=new EditText(this);query.setSingleLine(true);query.setHint("检索正文、书名、作者、备注");query.setText(quoteHomeQuery);ui.input(query);panel.addView(query,new LinearLayout.LayoutParams(-1,dp(48)));
         TextView count=shelfText("",13,ui.muted);count.setPadding(0,dp(8),0,dp(6));LinearLayout countRow=new LinearLayout(this);countRow.setGravity(android.view.Gravity.CENTER_VERTICAL);countRow.addView(count,new LinearLayout.LayoutParams(0,-2,1));Button exportQuotes=shelfButton("导出",false);countRow.addView(exportQuotes,new LinearLayout.LayoutParams(dp(76),dp(44)));panel.addView(countRow);
         LinearLayout batchBar=new LinearLayout(this);Button allButton=shelfButton("全选当前",false),clearButton=shelfButton("清空",false),batchButton=shelfButton("批量归类",true);for(Button b:new Button[]{allButton,clearButton,batchButton})batchBar.addView(b,new LinearLayout.LayoutParams(0,dp(44),1));panel.addView(batchBar);
         ListView list=new ListView(this);list.setDivider(new android.graphics.drawable.ColorDrawable(ui.line));list.setDividerHeight(dp(1));panel.addView(list,new LinearLayout.LayoutParams(-1,0,1));
@@ -1082,14 +1099,15 @@ public class MainActivity extends Activity {
         Runnable updateSelection=()->{count.setText(visible.size()+" 条引文"+(selecting[0]?"，已选 "+selected.size()+" 条":state[0].quotes.isEmpty()?"，请在正文选词后收集":""));select.setText(selecting[0]?"取消多选":"多选");batchBar.setVisibility(selecting[0]?View.VISIBLE:View.GONE);allButton.setEnabled(!loading[0]&&!visible.isEmpty());clearButton.setEnabled(!loading[0]&&!selected.isEmpty());batchButton.setEnabled(!loading[0]&&!selected.isEmpty());exportQuotes.setEnabled(!loading[0]&&(selecting[0]?!selected.isEmpty():!visible.isEmpty()));adapter.notifyDataSetChanged();};
         Runnable refresh=()->{visible.clear();visible.addAll(QuoteStore.filter(state[0].quotes,chosen[0],query.getText().toString()));if(!selected.isEmpty()){Set<String> visibleIds=new HashSet<>();for(QuoteStore.Quote q:visible)visibleIds.add(q.id);selected.retainAll(visibleIds);}scope.setText(chosen[0]==null?"全部引文":chosen[0]);updateSelection.run();};
         Runnable reload=()->{if(!quoteHomeCurrent(panel))return;loading[0]=true;manage.setEnabled(false);scope.setEnabled(false);select.setEnabled(false);query.setEnabled(false);list.setEnabled(false);updateSelection.run();Runnable unlock=()->{loading[0]=false;manage.setEnabled(true);scope.setEnabled(true);select.setEnabled(true);query.setEnabled(true);list.setEnabled(true);};quoteTask(()->quoteSnapshot(),snapshot->{if(!quoteHomeCurrent(panel))return;state[0]=snapshot;if(chosen[0]!=null&&!QuoteStore.DEFAULT_COLLECTION.equals(chosen[0])&&!snapshot.groups.contains(chosen[0]))chosen[0]=null;selected.clear();selecting[0]=false;unlock.run();refresh.run();},()->{if(quoteHomeCurrent(panel)){unlock.run();updateSelection.run();}});};
-        scope.setOnClickListener(v->{QuoteStore.Snapshot s=state[0];List<String> groups=new ArrayList<>();groups.add(QuoteStore.DEFAULT_COLLECTION);groups.addAll(s.groups);List<String> labels=new ArrayList<>();labels.add("全部引文（"+s.quotes.size()+"）");for(String g:groups)labels.add(g+"（"+s.count(g)+"）");ui.dialog().setTitle("选择引文集").setItems(labels.toArray(new String[0]),(d,w)->{chosen[0]=w==0?null:groups.get(w-1);selected.clear();refresh.run();}).setNegativeButton("取消",null).show();});
-        manage.setOnClickListener(v->manageQuoteCollections(state[0],reload));select.setOnClickListener(v->{selecting[0]=!selecting[0];selected.clear();updateSelection.run();});
+        scope.setOnClickListener(v->{if(importing||loading[0])return;QuoteStore.Snapshot s=state[0];List<String> groups=new ArrayList<>();groups.add(QuoteStore.DEFAULT_COLLECTION);groups.addAll(s.groups);List<String> labels=new ArrayList<>();labels.add("全部引文（"+s.quotes.size()+"）");for(String g:groups)labels.add(g+"（"+s.count(g)+"）");ui.dialog().setTitle("选择引文集").setItems(labels.toArray(new String[0]),(d,w)->{chosen[0]=w==0?null:groups.get(w-1);selected.clear();refresh.run();}).setNegativeButton("取消",null).show();});
+        manage.setOnClickListener(v->{if(!importing&&!loading[0])manageQuoteCollections(state[0],reload);});select.setOnClickListener(v->{if(importing||loading[0])return;selecting[0]=!selecting[0];selected.clear();updateSelection.run();});
         query.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){selected.clear();refresh.run();}public void afterTextChanged(android.text.Editable e){}});
-        allButton.setOnClickListener(v->{for(QuoteStore.Quote q:visible)selected.add(q.id);updateSelection.run();});clearButton.setOnClickListener(v->{selected.clear();updateSelection.run();});batchButton.setOnClickListener(v->batchQuoteCollections(state[0],selected,reload));exportQuotes.setOnClickListener(v->{List<QuoteStore.Quote> chosenQuotes=new ArrayList<>();for(QuoteStore.Quote quote:visible)if(!selecting[0]||selected.contains(quote.id))chosenQuotes.add(quote);showQuoteExportMenu(chosenQuotes,ui,null);});
-        list.setOnItemClickListener((p,v,pos,id)->{if(loading[0]||pos>=visible.size())return;QuoteStore.Quote q=visible.get(pos);if(selecting[0]){if(!selected.add(q.id))selected.remove(q.id);updateSelection.run();}else showQuoteDetail(q,reload);});
-        list.setOnItemLongClickListener((p,v,pos,id)->{if(loading[0]||pos>=visible.size())return false;selecting[0]=true;selected.add(visible.get(pos).id);updateSelection.run();return true;});
+        allButton.setOnClickListener(v->{if(importing||loading[0])return;for(QuoteStore.Quote q:visible)selected.add(q.id);updateSelection.run();});clearButton.setOnClickListener(v->{if(importing||loading[0])return;selected.clear();updateSelection.run();});batchButton.setOnClickListener(v->{if(!importing&&!loading[0])batchQuoteCollections(state[0],selected,reload);});exportQuotes.setOnClickListener(v->{if(importing||loading[0])return;List<QuoteStore.Quote> chosenQuotes=new ArrayList<>();for(QuoteStore.Quote quote:visible)if(!selecting[0]||selected.contains(quote.id))chosenQuotes.add(quote);showQuoteExportMenu(chosenQuotes,ui,null);});
+        list.setOnItemClickListener((p,v,pos,id)->{if(importing||loading[0]||pos>=visible.size())return;QuoteStore.Quote q=visible.get(pos);if(selecting[0]){if(!selected.add(q.id))selected.remove(q.id);updateSelection.run();}else showQuoteDetail(q,reload);});
+        list.setOnItemLongClickListener((p,v,pos,id)->{if(importing||loading[0]||pos>=visible.size())return false;selecting[0]=true;selected.add(visible.get(pos).id);updateSelection.run();return true;});
         quoteHomeBack=()->{if(!selecting[0])return false;selecting[0]=false;selected.clear();updateSelection.run();return true;};
-        refresh.run();panel.setFocusableInTouchMode(true);shelfQuoteContent=panel;libraryView.addView(panel,new LinearLayout.LayoutParams(-1,0,1));selectShelfTab(true);panel.requestFocus();
+        saveQuoteHomeState=()->{quoteHomeQuery=query.getText().toString();quoteHomeGroup=chosen[0];quoteHomeFirst=list.getFirstVisiblePosition();View child=list.getChildAt(0);quoteHomeTop=child==null?0:child.getTop();};
+        refresh.run();panel.setFocusableInTouchMode(true);shelfQuoteContent=panel;libraryView.addView(panel,new LinearLayout.LayoutParams(-1,0,1));selectShelfTab(ShelfTab.QUOTES);if(!visible.isEmpty())list.setSelectionFromTop(Math.max(0,Math.min(quoteHomeFirst,visible.size()-1)),quoteHomeTop);panel.requestFocus();
     }
     private void showQuoteDetail(QuoteStore.Quote original,Runnable reload){quoteDetail.showQuoteDetail(original,reload);}
     private void deleteQuoteFromDetail(QuoteStore.Quote q,Runnable done){quoteTask(()->{quoteStore().delete(q.id);return null;},ignored->done.run(),()->{});}
@@ -1098,7 +1116,7 @@ public class MainActivity extends Activity {
     }
     private void openQuoteSource(QuoteStore.Quote q){
         if(importing||reading)return;
-        try{BookLibrary.Entry book=library.get(q.book);if("PDF".equals(book.format)){int p=PdfTextSelection.page(q.chapter);showBooksHome();openPdf(book,p);return;}String anchor=new JSONObject().put("kind","quotation").put("chapter",q.chapter).put("offset",q.start).put("quote",q.text).put("before",q.before).put("after",q.after).toString();showBooksHome();openStored(book,null,null,false,anchor);}
+        try{BookLibrary.Entry book=library.get(q.book);if("PDF".equals(book.format)){int p=PdfTextSelection.page(q.chapter);openPdf(book,p);return;}String anchor=new JSONObject().put("kind","quotation").put("chapter",q.chapter).put("offset",q.start).put("quote",q.text).put("before",q.before).put("after",q.after).toString();openStored(book,null,null,false,anchor);}
         catch(Exception e){shelfUi().dialog().setTitle("原书不可用").setMessage("引文仍然保留。重新导入同一版本后可尝试定位。\n"+e.getMessage()).setPositiveButton("关闭",null).show();}
     }
 
@@ -1370,7 +1388,7 @@ public class MainActivity extends Activity {
         colorPane=null;LinearLayout body=managementScreen("management","管理",this::closeManagement);
         managementGroup(body,"阅读与外观");managementRow(body,"配色管理",()->showColorManagement(null));managementRow(body,"屏幕方向",this::chooseScreenOrientation);managementRow(body,"本地字体",this::manageFonts);
         managementGroup(body,"书库与数据");managementRow(body,"阅读统计",this::showReadingStats);managementRow(body,"存储管理",this::showStorage);managementRow(body,"备份与恢复",this::backupMenu);
-        managementGroup(body,"关于与诊断");managementRow(body,"诊断日志",this::shareLogs);managementRow(body,"关于书衡",()->shelfUi().dialog().setTitle("书衡 1.1.1").setMessage("基于 Calibre 8.8.0 阅读引擎的非官方安卓移植项目。\n支持本地 EPUB、TXT、FB2、PDF、MOBI、DOCX、FB2.ZIP、HTML、Markdown、CBZ、RTF、AZW3、DjVu 阅读与书库管理。\nAZW3 原生模块："+(NativeFormats.AZW3?"已加载":"加载失败")+"；DjVu 原生模块："+(NativeFormats.DJVU?"已加载":"加载失败")+"。\n原生组件：libmobi 0.12（LGPL-3.0-or-later）、DjVuLibre 3.5.30（GPL-2.0-or-later）。").setPositiveButton("关闭",null).show());
+        managementGroup(body,"关于与诊断");managementRow(body,"诊断日志",this::shareLogs);managementRow(body,"关于书衡",()->shelfUi().dialog().setTitle("书衡 1.1.2").setMessage("基于 Calibre 8.8.0 阅读引擎的非官方安卓移植项目。\n支持本地 EPUB、TXT、FB2、PDF、MOBI、DOCX、FB2.ZIP、HTML、Markdown、CBZ、RTF、AZW3、DjVu 阅读与书库管理。\nAZW3 原生模块："+(NativeFormats.AZW3?"已加载":"加载失败")+"；DjVu 原生模块："+(NativeFormats.DJVU?"已加载":"加载失败")+"。\n原生组件：libmobi 0.12（LGPL-3.0-or-later）、DjVuLibre 3.5.30（GPL-2.0-or-later）。").setPositiveButton("关闭",null).show());
     }
     private final CoverLoader coverCache=new CoverLoader();
     private final class ShelfBookRow extends LinearLayout {
@@ -1515,7 +1533,7 @@ public class MainActivity extends Activity {
             cell.addView(tabIcon("close","关闭标签页："+tab.title,ui.fg,fill,()->closeReadingTab(tab.key)),new LinearLayout.LayoutParams(dp(44),-1));if(active)selected=cell;
         }
         if(readingSessions.size()>1)sessionBar.addView(tabIcon("spread",referenceKey==null?"双书分屏":"关闭分屏",ui.fg,ui.bg,()->{if(referenceKey==null)chooseSplitBook();else closeSplitThen(()->{});}),new LinearLayout.LayoutParams(dp(44),dp(44)));
-        sessionBar.addView(tabIcon("plus","从书库打开书籍",ui.fg,ui.bg,()->withSavedReader(this::showLibrary)),new LinearLayout.LayoutParams(dp(44),dp(44)));
+        sessionBar.addView(tabIcon("plus","从书库打开书籍",ui.fg,ui.bg,()->withSavedReader(()->showLibrary(true))),new LinearLayout.LayoutParams(dp(44),dp(44)));
         sessionBar.addView(tabIcon("collapse","隐藏标签栏",ui.fg,ui.bg,()->{sessionBarOpen=false;persistReadingSessions(sessionResumeEnabled);renderSessionBar();}),new LinearLayout.LayoutParams(dp(44),dp(44)));
         final View activeCell=selected;final HorizontalScrollView scroll=sessionScroll;if(activeCell!=null)scroll.post(()->{if(sessionScroll==scroll){int x=previousScroll;int left=activeCell.getLeft(),right=activeCell.getRight();if(left<x)x=left;else if(right>x+scroll.getWidth())x=right-scroll.getWidth();scroll.scrollTo(Math.max(0,x),0);}});
     }
@@ -1766,7 +1784,7 @@ public class MainActivity extends Activity {
         if(!tabsAvailable()||readingSessions.get(key)==null)return;
         if(referenceKey!=null&&Objects.equals(referenceKey,key)){closeSplitThen(()->closeReadingTab(key));return;}
         if(!Objects.equals(key,readingSessions.active())){readingSessions.remove(key);tabStats.remove(key);warmTabs.remove(key);persistReadingSessions(sessionResumeEnabled);renderSessionBar();return;}
-        withSavedReader(()->{readingSessions.remove(key);tabStats.remove(key);String next=readingSessions.active();showLibrary();if(next!=null)openReadingTab(next);else sessionBarOpen=false;});
+        withSavedReader(()->{readingSessions.remove(key);tabStats.remove(key);String next=readingSessions.active();showLibrary(false,next==null);if(next!=null)openReadingTab(next);else sessionBarOpen=false;});
     }
     private void withSavedReader(Runnable action){
         if(!tabsAvailable()||!reading)return;
@@ -1793,15 +1811,18 @@ public class MainActivity extends Activity {
     private void trimReaderMemory(){warmTabs.clear();coverCache.clear();if(pdfView!=null)pdfView.trimMemory();if(referencePdf!=null)referencePdf.trimMemory();}
     @Override public void onTrimMemory(int level){super.onTrimMemory(level);if(level>=android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)trimReaderMemory();}
     @Override public void onLowMemory(){super.onLowMemory();trimReaderMemory();}
-    private void showLibrary(){
+    private void showLibrary(){showLibrary(false);}
+    private void showLibrary(boolean forceBooks){showLibrary(forceBooks,true);}
+    private void showLibrary(boolean forceBooks,boolean refreshResearch){
         if(importing||sessionSwitchPending||splitClosing)return;
-        if(referenceKey!=null){closeSplitThen(this::showLibrary);return;}
+        if(referenceKey!=null){closeSplitThen(()->showLibrary(forceBooks,refreshResearch));return;}
         closeManagement();
         pendingSplit=null;if(sessionPersistenceReady)persistReadingSessions(sessionResumeEnabled);
         warmTabs.clear();statsStop();pendingCrossHit=null;pendingCrossKey=null;crossOrigins.clear();
-        closeLookup();closePdf();reading=false;updateReadingSystemBars(false);readerView.setVisibility(View.GONE);libraryView.setVisibility(View.VISIBLE);showBooksHome();
+        closeLookup();closePdf();reading=false;updateReadingSystemBars(false);readerView.setVisibility(View.GONE);libraryView.setVisibility(View.VISIBLE);if(forceBooks)showBooksHome();
         if(web!=null){web.stopLoading();web.loadUrl("about:blank");} closeImported();refreshLibrary();
-        if(shelfThemeDirty){shelfThemeDirty=false;persistReadingSessions(false);recreate();}
+        if(shelfThemeDirty){shelfThemeDirty=false;persistReadingSessions(false);recreate();return;}
+        if(!forceBooks&&refreshResearch){if(shelfCorpusContent!=null)loadCorpusPage(activeCorpusId);else if(shelfQuoteContent!=null){busy(true);quoteTask(()->quoteSnapshot(),snapshot->{busy(false);if(!reading)renderQuotes(snapshot);},()->busy(false));}}
     }
     private void displayBook(EpubImporter.Result book){displayBook(book,null);}
     private void displayBook(EpubImporter.Result book,String flowPosition){
@@ -2152,7 +2173,7 @@ public class MainActivity extends Activity {
         if(managementPage!=null){if(!importing)backManagement();return;}
         if(sessionSwitchPending||splitClosing||imageActionBusy||dictionaryImporting||importing||exportReading||readerBackPending)return;
         if(lookupPanel!=null){if(!lookupPanel.back())closeLookup();return;}
-        if(!reading){if(shelfCorpusContent!=null){if(activeCorpusId!=null)loadCorpusPage(null);else showBooksHome();return;}if(shelfQuoteContent!=null){if(quoteHomeBack==null||!quoteHomeBack.getAsBoolean())showBooksHome();}else super.onBackPressed();return;}
+        if(!reading){if(shelfCorpusContent!=null&&activeCorpusId!=null){loadCorpusPage(null);return;}if(shelfQuoteContent!=null&&quoteHomeBack!=null&&quoteHomeBack.getAsBoolean())return;moveTaskToBack(true);return;}
         final boolean ref=referenceKey!=null&&splitLastReference;
         PdfReaderView fixed=ref?referencePdf:pdfView;
         if(fixed!=null){if(!fixed.clearTextSelection()&&!fixed.dismissMenu()&&!fixed.finishInk())backFromReader();return;}

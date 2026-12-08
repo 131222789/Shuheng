@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
 chcp 65001 >nul 2>nul
-echo [Shuheng 1.1.1] Build launcher started.
+echo [Shuheng 1.1.2] Build launcher started.
 pushd "%~dp0"
 if errorlevel 1 goto bad_directory
 echo Project: "%CD%"

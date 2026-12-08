@@ -7,3 +7,6 @@ app/src/main/assets/reader/routes.json text eol=lf
 app/src/main/assets/reader/*.bin -text
 app/src/main/assets/reader_fonts/OFL-SourceHanSerif.txt -text
 *.cmd text eol=crlf
+
+# Text notices retain all upstream wording; normalize only CRLF to LF.
+app/src/main/assets/third_party_licenses/* text eol=lf

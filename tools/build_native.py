@@ -22,8 +22,8 @@ import prepare_djvu as djvu
 from prepare_assets import prepare as prepare_reader_assets, prune as prune_reader_assets
 
 PACKAGE = 'org.shuheng.reader'
-VERSION = '1.1.1'
-CODE = 164
+VERSION = '1.1.2'
+CODE = 165
 MOBI_DIGEST = '4ab599341cfbff6f474fd32daa2e666137ffd1cb48e805b151d6b079bd3b7785'
 BUILD_TOOLS = '35.0.0'
 GRADLE_VERSION = '8.9'
@@ -31,8 +31,8 @@ FONT_URL = 'https://raw.githubusercontent.com/adobe-fonts/source-han-serif/2.003
 EXPECTED = {'libmobi.so', 'libshuheng_azw3.so', 'libdjvulibre.so', 'libshuheng_djvu.so'}
 SYSTEM = {'libc.so', 'libm.so', 'libdl.so', 'liblog.so', 'libz.so', 'libandroid.so', 'libjnigraphics.so', 'libatomic.so'}
 REQUIRED_LINKS = {'libshuheng_azw3.so': 'libmobi.so', 'libshuheng_djvu.so': 'libdjvulibre.so'}
-OUTPUT = 'shuheng-1.1.1-debug-arm64.apk'
-RELEASE_OUTPUT = 'shuheng-1.1.1-release-arm64.apk'
+OUTPUT = 'shuheng-1.1.2-debug-arm64.apk'
+RELEASE_OUTPUT = 'shuheng-1.1.2-release-arm64.apk'
 
 # Original Adobe distributed webfonts and their unmodified OFL notices.
 BUNDLED_FONT_DIGESTS = {
@@ -236,7 +236,7 @@ def install_notices(root, deps):
         if not any(p.name.upper().startswith(('COPYING','LICENSE','LICENCE')) for p in matches):
             raise ValueError('Upstream license missing: ' + label)
         for p in matches:
-            shutil.copyfile(p, target / (label + '-' + p.name))
+            (target / (label + '-' + p.name)).write_bytes(p.read_bytes().replace(b'\r\n', b'\n'))
     print('Packaged upstream native license notices.', flush=True)
 
 
